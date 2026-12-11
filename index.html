@@ -166,6 +166,7 @@ header{border-bottom:0;background:#fff6fb} header .ancho{justify-content:center}
 .desglose{display:grid;gap:2px;margin-top:8px;font-size:.84rem;color:var(--gris)} .desglose div{display:flex;justify-content:space-between}
 .opciones{flex-wrap:wrap} .opcion small{display:block;font-size:.7rem;opacity:.8}
 footer a{color:var(--negro);font-weight:700}
+.quitar{display:block;margin:8px 0 0 auto;background:none;border:0;padding:4px 0;font:inherit;font-size:.8rem;color:#c0306f;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -411,7 +412,8 @@ function pintarCarrito(){
     li.innerHTML = `<img src="${foto(p)}" alt="">
       <div><div class="nombre">${p.nombre}</div><div class="detalle">${x.color ? x.color + " · " : ""}${dinero(p.precio)}</div></div>
       <div class="lado"><span class="subtotal">${dinero(p.precio * x.cant)}</span>
-        <div class="cantidad"><button type="button" data-menos="${k}" aria-label="Quitar uno">−</button><span>${x.cant}</span><button type="button" data-mas="${k}" aria-label="Agregar uno">+</button></div></div>`;
+        <div class="cantidad"><button type="button" data-menos="${k}" aria-label="Quitar uno">−</button><span>${x.cant}</span><button type="button" data-mas="${k}" aria-label="Agregar uno">+</button></div>
+        <button type="button" class="quitar" data-quitar="${k}">Eliminar</button></div>`;
     ul.appendChild(li);
   });
   const hay = carrito.length > 0;
@@ -422,7 +424,7 @@ $("entregas").innerHTML = ENTREGAS.map((e, j) => `<button class="opcion" type="b
 $("metodos").innerHTML = activos.map((k, j) => `<button class="opcion" type="button" data-metodo="${k}" aria-pressed="${j === 0}">${METODOS[k].nombre}</button>`).join("");
 if (activos.length < 2) $("metodos").hidden = true;
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-color],[data-agregar],[data-menos],[data-mas],[data-entrega],[data-metodo]"); if (!b || b.disabled) return;
+  const b = e.target.closest("[data-color],[data-agregar],[data-menos],[data-mas],[data-quitar],[data-entrega],[data-metodo]"); if (!b || b.disabled) return;
   const marca = () => b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
   if (b.dataset.metodo){ metodo = b.dataset.metodo; marca(); pintarDatos(); actualizar(); return; }
   if (b.dataset.entrega){ entrega = Number(b.dataset.entrega); marca(); actualizar(); return; }
@@ -432,7 +434,8 @@ document.addEventListener("click", e => {
     const ya = carrito.find(x => x.i === i && x.color === color);
     if (ya) ya.cant += 1; else carrito.push({ i, color, cant: 1 });
     b.textContent = "Agregado ✓"; b.classList.add("ok"); setTimeout(() => { b.textContent = "Agregar"; b.classList.remove("ok"); }, 1200);
-  } else if (b.dataset.mas !== undefined){ carrito[b.dataset.mas].cant += 1; }
+  } else if (b.dataset.quitar !== undefined){ carrito.splice(Number(b.dataset.quitar), 1); }
+  else if (b.dataset.mas !== undefined){ carrito[b.dataset.mas].cant += 1; }
   else { const k = Number(b.dataset.menos); carrito[k].cant -= 1; if (carrito[k].cant <= 0) carrito.splice(k, 1); }
   pintarCarrito();
 });
