@@ -167,7 +167,7 @@ header{border-bottom:0;background:#fff6fb} header .ancho{justify-content:center}
 .opciones{flex-wrap:wrap} .opcion small{display:block;font-size:.7rem;opacity:.8}
 footer a{color:var(--negro);font-weight:700}
 .quitar{display:block;margin:8px 0 0 auto;background:none;border:0;padding:4px 0;font:inherit;font-size:.8rem;color:#c0306f;text-decoration:underline;cursor:pointer}
-#form-pago textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--linea);padding:10px 11px;background:var(--blanco);border-radius:16px;resize:vertical;min-height:64px}</style>
+#form-pago textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--linea);padding:10px 11px;background:var(--blanco);border-radius:16px;resize:vertical;min-height:64px}#b-ubicacion{margin-top:6px;width:100%}.ayuda-ubi{font-size:.74rem;color:var(--gris);margin:2px 0 0}</style>
 </head>
 <body>
 <div class="demo" id="franja" hidden>Versión de prueba · falta el Zelle</div>
@@ -243,6 +243,8 @@ footer a{color:var(--negro);font-weight:700}
       <input id="p-telefono" type="tel" inputmode="tel" autocomplete="tel">
       <label for="p-direccion">Tu dirección para el delivery</label>
       <textarea id="p-direccion" rows="2" autocomplete="street-address" placeholder="Zona, calle o edificio y punto de referencia"></textarea>
+      <button class="opcion" type="button" id="b-ubicacion" aria-pressed="false">📍 Enviar mi ubicación actual</button>
+      <p class="ayuda-ubi" id="t-ubicacion">Opcional. Úsalo si estás en el sitio de entrega.</p>
       <label for="p-ref" id="l-ref">Número de referencia del pago</label>
       <input id="p-ref" type="text">
       <p class="error" id="error" role="alert" hidden></p>
@@ -444,6 +446,18 @@ document.addEventListener("click", e => {
 
 /* ---------- Pago ---------- */
 const cNombre = $("p-nombre"), cTel = $("p-telefono"), cRef = $("p-ref"), cDir = $("p-direccion"), enviar = $("enviar"), error = $("error");
+let ubicacion = "";
+const bUbi = $("b-ubicacion"), tUbi = $("t-ubicacion");
+bUbi.addEventListener("click", () => {
+  if (!navigator.geolocation){ tUbi.textContent = "Tu teléfono no permite compartir la ubicación. Escribe bien tu dirección."; return; }
+  bUbi.disabled = true; tUbi.textContent = "Buscando tu ubicación…";
+  navigator.geolocation.getCurrentPosition(pos => {
+    ubicacion = pos.coords.latitude.toFixed(6) + "," + pos.coords.longitude.toFixed(6);
+    bUbi.disabled = false; bUbi.textContent = "Actualizar mi ubicación"; bUbi.setAttribute("aria-pressed", "true");
+    tUbi.textContent = "Ubicación agregada. Se enviará como enlace de mapa en tu pedido."; actualizar();
+  }, () => { bUbi.disabled = false; tUbi.textContent = "No pudimos obtener tu ubicación. Revisa el permiso o escribe bien tu dirección."; },
+  { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+});
 function pintarDatos(){
   const m = METODOS[metodo]; $("datos").innerHTML = "";
   m.datos.forEach(([n, v]) => {
@@ -461,7 +475,7 @@ function pintarDatos(){
 pintarDatos();
 function mensaje(){
   const m = METODOS[metodo], e = ENTREGAS[entrega];
-  return ["*Nuevo pedido - " + NEGOCIO.nombre + "*", "Cliente: " + cNombre.value.trim(), "Teléfono: " + cTel.value.trim(), "Dirección: " + cDir.value.trim().replace(/\s+/g, " "), "",
+  return ["*Nuevo pedido - " + NEGOCIO.nombre + "*", "Cliente: " + cNombre.value.trim(), "Teléfono: " + cTel.value.trim(), "Dirección: " + cDir.value.trim().replace(/\s+/g, " "), ...(ubicacion ? ["Ubicación: https://maps.google.com/?q=" + ubicacion] : []), "",
     ...carrito.map(x => `${x.cant} x ${PRODUCTOS[x.i].nombre}${x.color ? " (" + x.color.toLowerCase() + ")" : ""} - ${dinero(PRODUCTOS[x.i].precio * x.cant)}`),
     "", "Entrega: " + e.nombre + (e.costo ? " - " + dinero(e.costo) : e.nota ? " (" + e.nota.toLowerCase() + ")" : ""),
     "*Total: " + dinero(total()) + "* (" + bolivares(total()) + ")", "",
