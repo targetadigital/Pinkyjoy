@@ -167,7 +167,7 @@ header{border-bottom:0;background:#fff6fb} header .ancho{justify-content:center}
 .opciones{flex-wrap:wrap} .opcion small{display:block;font-size:.7rem;opacity:.8}
 footer a{color:var(--negro);font-weight:700}
 .quitar{display:block;margin:8px 0 0 auto;background:none;border:0;padding:4px 0;font:inherit;font-size:.8rem;color:#c0306f;text-decoration:underline;cursor:pointer}
-</style>
+#form-pago textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--linea);padding:10px 11px;background:var(--blanco);border-radius:16px;resize:vertical;min-height:64px}</style>
 </head>
 <body>
 <div class="demo" id="franja" hidden>Versión de prueba · falta el Zelle</div>
@@ -241,6 +241,8 @@ footer a{color:var(--negro);font-weight:700}
       <input id="p-nombre" type="text" autocomplete="name">
       <label for="p-telefono">Tu teléfono</label>
       <input id="p-telefono" type="tel" inputmode="tel" autocomplete="tel">
+      <label for="p-direccion">Tu dirección para el delivery</label>
+      <textarea id="p-direccion" rows="2" autocomplete="street-address" placeholder="Zona, calle o edificio y punto de referencia"></textarea>
       <label for="p-ref" id="l-ref">Número de referencia del pago</label>
       <input id="p-ref" type="text">
       <p class="error" id="error" role="alert" hidden></p>
@@ -441,7 +443,7 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- Pago ---------- */
-const cNombre = $("p-nombre"), cTel = $("p-telefono"), cRef = $("p-ref"), enviar = $("enviar"), error = $("error");
+const cNombre = $("p-nombre"), cTel = $("p-telefono"), cRef = $("p-ref"), cDir = $("p-direccion"), enviar = $("enviar"), error = $("error");
 function pintarDatos(){
   const m = METODOS[metodo]; $("datos").innerHTML = "";
   m.datos.forEach(([n, v]) => {
@@ -459,7 +461,7 @@ function pintarDatos(){
 pintarDatos();
 function mensaje(){
   const m = METODOS[metodo], e = ENTREGAS[entrega];
-  return ["*Nuevo pedido - " + NEGOCIO.nombre + "*", "Cliente: " + cNombre.value.trim(), "Teléfono: " + cTel.value.trim(), "",
+  return ["*Nuevo pedido - " + NEGOCIO.nombre + "*", "Cliente: " + cNombre.value.trim(), "Teléfono: " + cTel.value.trim(), "Dirección: " + cDir.value.trim().replace(/\s+/g, " "), "",
     ...carrito.map(x => `${x.cant} x ${PRODUCTOS[x.i].nombre}${x.color ? " (" + x.color.toLowerCase() + ")" : ""} - ${dinero(PRODUCTOS[x.i].precio * x.cant)}`),
     "", "Entrega: " + e.nombre + (e.costo ? " - " + dinero(e.costo) : e.nota ? " (" + e.nota.toLowerCase() + ")" : ""),
     "*Total: " + dinero(total()) + "* (" + bolivares(total()) + ")", "",
@@ -473,7 +475,7 @@ function actualizar(){
   $("vista").textContent = mensaje();
   enviar.href = "https://wa.me/" + NEGOCIO.whatsapp + "?text=" + encodeURIComponent(mensaje());
 }
-[cNombre, cTel, cRef].forEach(c => c.addEventListener("input", () => { error.hidden = true; actualizar(); }));
+[cNombre, cTel, cDir, cRef].forEach(c => c.addEventListener("input", () => { error.hidden = true; actualizar(); }));
 $("form-pago").addEventListener("submit", e => { e.preventDefault(); enviar.click(); });
 $("ir-pago").addEventListener("click", () => { irPaso("pago"); actualizar(); });
 $("volver").addEventListener("click", () => irPaso("lista"));
@@ -481,6 +483,7 @@ enviar.addEventListener("click", e => {
   const m = METODOS[metodo], ref = cRef.value.trim(); let falta = "";
   if (cNombre.value.trim().length < 2) falta = "Escribe tu nombre.";
   else if (cTel.value.replace(/\D/g, "").length < 7) falta = "Escribe tu teléfono completo.";
+  else if (cDir.value.trim().length < 8) falta = "Escribe tu dirección: zona, calle o edificio y un punto de referencia.";
   else if (m.pide && m.soloNumeros && !/^\d{4,}$/.test(ref)) falta = "Escribe la referencia: solo números, al menos 4 dígitos.";
   else if (m.pide && !m.soloNumeros && ref.length < 3) falta = "Falta este dato: " + m.pide.toLowerCase() + ".";
   if (falta){ e.preventDefault(); error.textContent = falta; error.hidden = false; return; }
