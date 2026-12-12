@@ -167,7 +167,7 @@ header{border-bottom:0;background:#fff6fb} header .ancho{justify-content:center}
 .opciones{flex-wrap:wrap} .opcion small{display:block;font-size:.7rem;opacity:.8}
 footer a{color:var(--negro);font-weight:700}
 .quitar{display:block;margin:8px 0 0 auto;background:none;border:0;padding:4px 0;font:inherit;font-size:.8rem;color:#c0306f;text-decoration:underline;cursor:pointer}
-#form-pago textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--linea);padding:10px 11px;background:var(--blanco);border-radius:16px;resize:vertical;min-height:64px}#b-ubicacion{margin-top:6px;width:100%}.ayuda-ubi{font-size:.74rem;color:var(--gris);margin:2px 0 0}</style>
+#form-pago textarea{width:100%;font:inherit;color:inherit;border:1px solid var(--linea);padding:10px 11px;background:var(--blanco);border-radius:16px;resize:vertical;min-height:64px}.tit-ubi{font-size:.76rem;color:var(--gris);margin-top:8px}.dos-ubi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}.dos-ubi .opcion{width:100%;padding-left:6px;padding-right:6px}#caja-otra{margin-top:6px}#caja-otra[hidden]{display:none}.ayuda-ubi{font-size:.74rem;color:var(--gris);margin:2px 0 0}</style>
 </head>
 <body>
 <div class="demo" id="franja" hidden>Versión de prueba · falta el Zelle</div>
@@ -243,8 +243,10 @@ footer a{color:var(--negro);font-weight:700}
       <input id="p-telefono" type="tel" inputmode="tel" autocomplete="tel">
       <label for="p-direccion">Tu dirección para el delivery</label>
       <textarea id="p-direccion" rows="2" autocomplete="street-address" placeholder="Zona, calle o edificio y punto de referencia"></textarea>
-      <button class="opcion" type="button" id="b-ubicacion" aria-pressed="false">📍 Enviar mi ubicación actual</button>
-      <p class="ayuda-ubi" id="t-ubicacion">Opcional. Úsalo si estás en el sitio de entrega.</p>
+      <span class="tit-ubi">Ubicación en el mapa (opcional)</span>
+      <div class="dos-ubi"><button class="opcion" type="button" id="b-ubicacion" aria-pressed="false">📍 Mi ubicación actual</button><button class="opcion" type="button" id="b-otra" aria-pressed="false">🗺️ Otra ubicación</button></div>
+      <div id="caja-otra" hidden><input id="p-enlace" type="url" inputmode="url" placeholder="Pega aquí el enlace de Google Maps" aria-label="Enlace de la ubicación"></div>
+      <p class="ayuda-ubi" id="t-ubicacion">Elige una si quieres enviar el punto exacto de la entrega.</p>
       <label for="p-ref" id="l-ref">Número de referencia del pago</label>
       <input id="p-ref" type="text">
       <p class="error" id="error" role="alert" hidden></p>
@@ -446,18 +448,23 @@ document.addEventListener("click", e => {
 
 /* ---------- Pago ---------- */
 const cNombre = $("p-nombre"), cTel = $("p-telefono"), cRef = $("p-ref"), cDir = $("p-direccion"), enviar = $("enviar"), error = $("error");
-let ubicacion = "";
-const bUbi = $("b-ubicacion"), tUbi = $("t-ubicacion");
+let ubicacion = "", modoUbi = "";
+const bUbi = $("b-ubicacion"), bOtra = $("b-otra"), tUbi = $("t-ubicacion"), cEnlace = $("p-enlace"), cajaOtra = $("caja-otra");
+const esMapa = t => /^https?:\/\/((maps\.app\.)?goo\.gl|(www\.|maps\.)?google\.[a-z.]+\/(maps|\?q=)|maps\.google\.[a-z.]+|maps\.apple(\.com)?|(www\.|ul\.)?waze\.com)\S*$/i.test(t);
+const enlaceUbi = () => modoUbi === "actual" && ubicacion ? "https://maps.google.com/?q=" + ubicacion : modoUbi === "otra" && esMapa(cEnlace.value.trim()) ? cEnlace.value.trim() : "";
+function marcarUbi(m){ modoUbi = m; bUbi.setAttribute("aria-pressed", m === "actual"); bOtra.setAttribute("aria-pressed", m === "otra"); cajaOtra.hidden = m !== "otra"; }
 bUbi.addEventListener("click", () => {
-  if (!navigator.geolocation){ tUbi.textContent = "Tu teléfono no permite compartir la ubicación. Escribe bien tu dirección."; return; }
+  marcarUbi("actual");
+  if (!navigator.geolocation){ tUbi.textContent = "Tu teléfono no permite compartir la ubicación. Usa \"Otra ubicación\" o escribe bien tu dirección."; return; }
   bUbi.disabled = true; tUbi.textContent = "Buscando tu ubicación…";
   navigator.geolocation.getCurrentPosition(pos => {
     ubicacion = pos.coords.latitude.toFixed(6) + "," + pos.coords.longitude.toFixed(6);
-    bUbi.disabled = false; bUbi.textContent = "Actualizar mi ubicación"; bUbi.setAttribute("aria-pressed", "true");
-    tUbi.textContent = "Ubicación agregada. Se enviará como enlace de mapa en tu pedido."; actualizar();
-  }, () => { bUbi.disabled = false; tUbi.textContent = "No pudimos obtener tu ubicación. Revisa el permiso o escribe bien tu dirección."; },
+    bUbi.disabled = false; tUbi.textContent = "Ubicación actual agregada. Se enviará como enlace de mapa en tu pedido."; actualizar();
+  }, () => { bUbi.disabled = false; ubicacion = ""; tUbi.textContent = "No pudimos obtener tu ubicación. Revisa el permiso, usa \"Otra ubicación\" o escribe bien tu dirección."; actualizar(); },
   { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 });
+bOtra.addEventListener("click", () => { marcarUbi("otra"); tUbi.textContent = "Abre Google Maps, busca el sitio de entrega, toca Compartir y copia el enlace."; cEnlace.focus(); actualizar(); });
+cEnlace.addEventListener("input", () => { error.hidden = true; const v = cEnlace.value.trim(); tUbi.textContent = !v ? "Abre Google Maps, busca el sitio de entrega, toca Compartir y copia el enlace." : esMapa(v) ? "Enlace agregado. Se enviará en tu pedido." : "Ese enlace no parece de un mapa. Cópialo desde Google Maps."; actualizar(); });
 function pintarDatos(){
   const m = METODOS[metodo]; $("datos").innerHTML = "";
   m.datos.forEach(([n, v]) => {
@@ -475,7 +482,7 @@ function pintarDatos(){
 pintarDatos();
 function mensaje(){
   const m = METODOS[metodo], e = ENTREGAS[entrega];
-  return ["*Nuevo pedido - " + NEGOCIO.nombre + "*", "Cliente: " + cNombre.value.trim(), "Teléfono: " + cTel.value.trim(), "Dirección: " + cDir.value.trim().replace(/\s+/g, " "), ...(ubicacion ? ["Ubicación: https://maps.google.com/?q=" + ubicacion] : []), "",
+  return ["*Nuevo pedido - " + NEGOCIO.nombre + "*", "Cliente: " + cNombre.value.trim(), "Teléfono: " + cTel.value.trim(), "Dirección: " + cDir.value.trim().replace(/\s+/g, " "), ...(enlaceUbi() ? ["Ubicación: " + enlaceUbi()] : []), "",
     ...carrito.map(x => `${x.cant} x ${PRODUCTOS[x.i].nombre}${x.color ? " (" + x.color.toLowerCase() + ")" : ""} - ${dinero(PRODUCTOS[x.i].precio * x.cant)}`),
     "", "Entrega: " + e.nombre + (e.costo ? " - " + dinero(e.costo) : e.nota ? " (" + e.nota.toLowerCase() + ")" : ""),
     "*Total: " + dinero(total()) + "* (" + bolivares(total()) + ")", "",
@@ -498,6 +505,7 @@ enviar.addEventListener("click", e => {
   if (cNombre.value.trim().length < 2) falta = "Escribe tu nombre.";
   else if (cTel.value.replace(/\D/g, "").length < 7) falta = "Escribe tu teléfono completo.";
   else if (cDir.value.trim().length < 8) falta = "Escribe tu dirección: zona, calle o edificio y un punto de referencia.";
+  else if (modoUbi === "otra" && cEnlace.value.trim() && !esMapa(cEnlace.value.trim())) falta = "El enlace de la ubicación no es válido. Cópialo desde Google Maps o bórralo.";
   else if (m.pide && m.soloNumeros && !/^\d{4,}$/.test(ref)) falta = "Escribe la referencia: solo números, al menos 4 dígitos.";
   else if (m.pide && !m.soloNumeros && ref.length < 3) falta = "Falta este dato: " + m.pide.toLowerCase() + ".";
   if (falta){ e.preventDefault(); error.textContent = falta; error.hidden = false; return; }
